@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ORBITAL SLING // 100KB Jam Triple-Track Entry</title>
+<style>
+  :root {
+    --bg: #07090e;
+    --panel: rgba(13, 18, 28, 0.86);
+    --border: rgba(0, 245, 212, 0.25);
+    --cyan: #00f5d4;
+    --amber: #ffbe0b;
+    --magenta: #f72585;
+    --danger: #ff3b5c;
+    --text: #e2e8f0;
+    --muted: #64748b;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    touch-action: none;
+  }
+
+  #gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+  }
+
+  /* HUD Layer */
+  .hud-top {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    right: 14px;
+    z-index: 10;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    pointer-events: none;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .score-box {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .label {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .score-val {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--cyan);
+    line-height: 1.1;
+    text-shadow: 0 0 14px rgba(0, 245, 212, 0.4);
+  }
+
+  .sub-stats {
+    display: flex;
+    gap: 12px;
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--text);
+  }
+
+  .amber { color: var(--amber); font-weight: 700; }
+  .cyan { color: var(--cyan); font-weight: 700; }
+  .magenta { color: var(--magenta); font-weight: 700; }
+
+  .sector-pill {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    background: rgba(0, 245, 212, 0.12);
+    border: 1px solid rgba(0, 245, 212, 0.3);
+    color: var(--cyan);
+  }
+
+  details.jam-badge summary {
+    list-style: none;
+    cursor: pointer;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 12px;
+    font-size: 11px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    transition: border-color 0.2s, transform 0.15s;
+  }
+
+  details.jam-badge summary::-webkit-details-marker {
+    display: none;
+  }
+
+  details.jam-badge summary:hover {
+    border-color: var(--cyan);
+  }
+
+  .pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+    animation: pulse 1.8s infinite ease-in-out;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  .jam-drawer {
+    margin-top: 8px;
+    text-align: left;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .jam-drawer h3 {
+    font-size: 12px;
+    color: var(--cyan);
+    margin-bottom: 6px;
+    letter-spacing: 0.05em;
+  }
+
+  .track-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+
+  .track-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 6px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 6px;
+  }
+
+  .badge-ok {
+    color: var(--cyan);
+    font-weight: 700;
+  }
+
+  .jam-tip {
+    font-size: 10px;
+    color: var(--muted);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 6px;
+  }
+
+  /* Center Overlay for Title / Game Over */
+  .center-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    padding: 20px;
+    text-align: center;
+    transition: opacity 0.25s ease;
+  }
+
+  .center-overlay.hidden {
+    opacity: 0;
+  }
+
+  .title-logo {
+    font-size: clamp(32px, 6vw, 56px);
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    color: #fff;
+    text-shadow: 0 0 28px rgba(0, 245, 212, 0.55);
+    margin-bottom: 8px;
+  }
+
+  .subtitle {
+    font-size: clamp(12px, 2.2vw, 14px);
+    color: var(--cyan);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .guide-pill {
+    background: rgba(7, 9, 14, 0.82);
+    border: 1px solid rgba(255, 190, 11, 0.35);
+    border-radius: 999px;
+    padding: 8px 18px;
+    font-size: 12px;
+    color: var(--text);
+    max-width: 440px;
+    line-height: 1.45;
+  }
+
+  /* THE SINGLE PRIMARY INTERACTIVE BUTTON */
+  .dock-bottom {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 12;
+    width: min(92vw, 440px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+
+  .dock-bottom.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 24px);
+  }
+
+  #oneButton {
+    width: 100%;
+    padding: 18px 24px;
+    border-radius: 16px;
+    border: 2px solid var(--cyan);
+    background: linear-gradient(180deg, rgba(0, 245, 212, 0.18) 0%, rgba(0, 245, 212, 0.06) 100%);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 0 25px rgba(0, 245, 212, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #oneButton:hover {
+    background: linear-gradient(180deg, rgba(0, 245, 212, 0.26) 0%, rgba(0, 245, 212, 0.1) 100%);
+  }
+
+  #oneButton.active {
+    transform: scale(0.97);
+    border-color: var(--amber);
+    background: linear-gradient(180deg, rgba(255, 190, 11, 0.34) 0%, rgba(255, 190, 11, 0.12) 100%);
+    box-shadow: 0 0 34px rgba(255, 190, 11, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    color: var(--amber);
+  }
+
+  .charge-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 4px;
+    width: 0%;
+    background: var(--amber);
+    box-shadow: 0 0 10px var(--amber);
+    transition: width 0.04s linear;
+  }
+
+  .micro-hint {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+
+  <!-- Fullscreen Vector Space Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top Telemetry & Live 100KB Jam Verification HUD -->
+  <header class="hud-top">
+    <div class="card score-box">
+      <span class="label">Telemetry Score</span>
+      <span class="score-val" id="scoreDisplay">0</span>
+      <div class="sub-stats">
+        <span>DIST: <span class="cyan" id="distDisplay">0m</span></span>
+        <span>COMBO: <span class="amber" id="comboDisplay">x1</span></span>
+        <span>BEST: <span class="cyan" id="bestDisplay">0</span></span>
+      </div>
+      <div><span class="sector-pill" id="sectorDisplay">SECTOR 1 // KUIPER DRIFT</span></div>
+    </div>
+
+    <!-- Collapsible Devpost / Hackathon Spec Verification Drawer -->
+    <details class="jam-badge">
+      <summary>
+        <span class="pulse-dot"></span>
+        <span id="liveSizeBadge">CALC... / 100 KB</span>
+        <span>• 100% OFFLINE</span>
+      </summary>
+      <div class="card jam-drawer">
+        <h3>100KB JAM // TRIPLE-TRACK SPECS</h3>
+        <ul class="track-list">
+          <li><span>Track 1: &lt;100KB Club</span><span class="badge-ok" id="drawerSizeStatus">VERIFIED</span></li>
+          <li><span>Track 2: One-Button Wonder</span><span class="badge-ok">1 CONTROL</span></li>
+          <li><span>Track 3: Offline Survival</span><span class="badge-ok">0 NET CALLS</span></li>
+        </ul>
+        <div class="jam-tip">
+          • <strong>HOLD</strong> to grapple &amp; aim dotted trajectory.<br>
+          • <strong>RELEASE</strong> inside the <span class="amber">GOLD ARC</span> for <strong>HYPER-SLING</strong> + shield!<br>
+          • <strong>TAP</strong> untethered for attitude thruster pulse.<br>
+          • Nodes: <span class="cyan">Cyan</span> (Std), <span class="amber">Gold</span> (1.4x Boost), <span class="magenta">Magenta</span> (1.8s Decay).<br>
+          • Graze asteroids/lasers for <strong>+250 CLOSE CALL</strong>!
+        </div>
+      </div>
+    </details>
+  </header>
+
+  <!-- Center Title / Game Over Banner -->
+  <main class="center-overlay" id="centerOverlay">
+    <div class="title-logo" id="overlayTitle">ORBITAL SLING</div>
+    <div class="subtitle" id="overlaySubtitle">One-Button Gravity Grapple</div>
+    <div class="guide-pill" id="overlayGuide">
+      Hold <span class="amber">SPACE</span>, <span class="amber">CLICK</span>, or the <span class="cyan">ACTION BUTTON</span> to grapple nodes &amp; aim. Release in the <span class="amber">GOLD SWEET-SPOT</span> for a <strong>HYPER-SLING</strong>!
+    </div>
+  </main>
+
+  <!-- Strictly ONE Primary Interactive Control Button -->
+  <footer class="dock-bottom" id="dockBottom">
+    <button id="oneButton" type="button" aria-label="One Button Gravity Tether Control">
+      <span id="btnLabel">HOLD TO LAUNCH</span>
+      <div class="charge-bar" id="chargeBar"></div>
+    </button>
+    <div class="micro-hint">1-Button Mode • Spacebar / Touch / Click Anywhere</div>
+  </footer>
+
+<script>
+/**
+ * ORBITAL SLING — 100KB Jam Triple-Track Entry
+ * Track 1: < 100KB (Zero dependencies, procedural audio & vector graphics)
+ * Track 2: One-Button Wonder (Single action button / Space / pointer hold-release)
+ * Track 3: Offline Survival (100% self-contained single HTML file)
+ */
+(() => {
+  'use strict';
+
+  // --- 1. LIVE SELF-MEASURING BYTE COUNTER (Track 1 & Track 3 Proof) ---
+  function updateLiveFileSize() {
+    try {
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const byteLength = new Blob([htmlContent]).size;
+      const kb = (byteLength / 1024).toFixed(2);
+      const badge = document.getElementById('liveSizeBadge');
+      const status = document.getElementById('drawerSizeStatus');
+      if (badge) badge.textContent = `${kb} KB / 100 KB`;
+      if (status) status.textContent = `${byteLength.toLocaleString()} B`;
+    } catch (e) {
+      // Fallback if Blob fails in restricted sandboxes
+    }
+  }
+
+  // --- 2. PROCEDURAL WEB AUDIO SYNTHESIZER (Zero External Sound Files) ---
+  class SoundSynth {
+    constructor() {
+      this.ctx = null;
+      this.tetherOsc = null;
+      this.tetherGain = null;
+      this.droneStarted = false;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+      if (this.ctx && !this.droneStarted) {
+        this.startAmbientDrone();
+      }
+    }
+
+    startAmbientDrone() {
+      if (!this.ctx || this.droneStarted) return;
+      this.droneStarted = true;
+      const now = this.ctx.currentTime;
+      const osc1 = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+
+      osc1.type = 'sine';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(55, now); // Low A1 space drone
+      osc2.frequency.setValueAtTime(82.41, now); // E2 fifth
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(140, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.032, now + 2.5);
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc1.start(now);
+      osc2.start(now);
+    }
+
+    startTetherHum(nodeType) {
+      this.init();
+      if (!this.ctx) return;
+      this.stopTetherHum();
+      const now = this.ctx.currentTime;
+      this.tetherOsc = this.ctx.createOscillator();
+      this.tetherGain = this.ctx.createGain();
+      this.tetherOsc.type = nodeType === 'pulsar' ? 'sawtooth' : 'triangle';
+      const baseFreq = nodeType === 'pulsar' ? 145 : nodeType === 'unstable' ? 130 : 110;
+      this.tetherOsc.frequency.setValueAtTime(baseFreq, now);
+      this.tetherGain.gain.setValueAtTime(0.001, now);
+      this.tetherGain.gain.exponentialRampToValueAtTime(0.075, now + 0.07);
+      this.tetherOsc.connect(this.tetherGain);
+      this.tetherGain.connect(this.ctx.destination);
+      this.tetherOsc.start(now);
+    }
+
+    updateTetherPitch(chargeRatio, inSweetSpot) {
+      if (!this.ctx || !this.tetherOsc) return;
+      const targetFreq = (inSweetSpot ? 360 : 115) + chargeRatio * 240;
+      this.tetherOsc.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.035);
+    }
+
+    stopTetherHum() {
+      if (this.tetherOsc && this.ctx) {
+        try {
+          const now = this.ctx.currentTime;
+          this.tetherGain.gain.setTargetAtTime(0.0001, now, 0.03);
+          this.tetherOsc.stop(now + 0.08);
+        } catch (e) {}
+      }
+      this.tetherOsc = null;
+      this.tetherGain = null;
+    }
+
+    playLaunch(chargeRatio, isHyper) {
+      this.init();
+      this.stopTetherHum();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = isHyper ? 'triangle' : 'sine';
+      const startFreq = (isHyper ? 340 : 210) + chargeRatio * 320;
+      osc.frequency.setValueAtTime(startFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(70, now + 0.28);
+      gain.gain.setValueAtTime(isHyper ? 0.18 : 0.13, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.29);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.3);
+
+      // Harmonic chord chime on Hyper-Sling
+      if (isHyper) {
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const cOsc = this.ctx.createOscillator();
+          const cGain = this.ctx.createGain();
+          cOsc.type = 'sine';
+          cOsc.frequency.setValueAtTime(freq, now + idx * 0.025);
+          cGain.gain.setValueAtTime(0.07, now + idx * 0.025);
+          cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42 + idx * 0.025);
+          cOsc.connect(cGain);
+          cGain.connect(this.ctx.destination);
+          cOsc.start(now + idx * 0.025);
+          cOsc.stop(now + 0.45 + idx * 0.025);
+        });
+      }
+    }
+
+    playDecayTick(urgency) {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(520 + urgency * 420, now);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.055);
+    }
+
+    playNodeShatter() {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(48, now + 0.25);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.27);
+    }
+
+    playNearMiss() {
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.14);
+      osc.frequency.exponentialRampToValueAtTime(220, now + 0.26);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    }
+
+    playPulse() {
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(360, now);
+      osc.frequency.exponentialRampToValueAtTime(510, now + 0.09);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.11);
+    }
+
+    playShard(combo) {
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      // Pentatonic frequencies (C5, D5, E5, G5, A5, C6, D6, E6)
+      const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5];
+      const freq = pentatonic[combo % pentatonic.length];
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.setValueAtTime(freq * 1.25, now + 0.05);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.23);
+    }
+
+    playCrash() {
+      this.init();
+      this.stopTetherHum();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(115, now);
+      osc.frequency.exponentialRampToValueAtTime(26, now + 0.58);
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.62);
+    }
+  }
+
+  const audio = new SoundSynth();
+
+  // --- 3. CANVAS & GAME STATE SETUP ---
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  const scoreDisplay = document.getElementById('scoreDisplay');
+  const distDisplay = document.getElementById('distDisplay');
+  const comboDisplay = document.getElementById('comboDisplay');
+  const bestDisplay = document.getElementById('bestDisplay');
+  const sectorDisplay = document.getElementById('sectorDisplay');
+  const centerOverlay = document.getElementById('centerOverlay');
+  const overlayTitle = document.getElementById('overlayTitle');
+  const overlaySubtitle = document.getElementById('overlaySubtitle');
+  const overlayGuide = document.getElementById('overlayGuide');
+  const dockBottom = document.getElementById('dockBottom');
+  const oneButton = document.getElementById('oneButton');
+  const btnLabel = document.getElementById('btnLabel');
+  const chargeBar = document.getElementById('chargeBar');
+
+  let width = 0, height = 0, dpr = 1;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth || document.documentElement.clientWidth || 800;
+    height = window.innerHeight || document.documentElement.clientHeight || 600;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Persistent High Score, Best Combo & Furthest Sector
+  let bestScore = 0;
+  let bestCombo = 1;
+  let bestSectorIdx = 0;
+  try {
+    bestScore = parseInt(localStorage.getItem('orbital_sling_score') || '0', 10) || 0;
+    bestCombo = parseInt(localStorage.getItem('orbital_sling_combo') || '1', 10) || 1;
+    bestSectorIdx = parseInt(localStorage.getItem('orbital_sling_sector') || '0', 10) || 0;
+  } catch (e) {}
+  bestDisplay.textContent = bestScore.toLocaleString();
+
+  // Sector Definitions (Every 1,500m)
+  const SECTORS = [
+    { name: 'SECTOR 1 // KUIPER DRIFT', bg: '#07090e', accent: '#00f5d4', nebula: 'rgba(0, 245, 212, 0.045)' },
+    { name: 'SECTOR 2 // MAGNETAR BELT', bg: '#090812', accent: '#38bdf8', nebula: 'rgba(56, 189, 248, 0.055)' },
+    { name: 'SECTOR 3 // PULSAR RIFT', bg: '#0d0712', accent: '#f72585', nebula: 'rgba(247, 37, 133, 0.055)' },
+    { name: 'SECTOR 4 // EVENT HORIZON', bg: '#10080a', accent: '#ffbe0b', nebula: 'rgba(255, 190, 11, 0.06)' }
+  ];
+
+  // Game Constants & State
+  const STATE = {
+    MENU: 0,
+    PLAYING: 1,
+    GAMEOVER: 2
+  };
+
+  let gameState = STATE.MENU;
+  let isHolding = false;
+  let charge = 0; // 0 to 1
+  let shakeTime = 0;
+  let shakeIntensity = 0;
+  let hitStopTimer = 0;
+  let camZoom = 1;
+
+  // Ship Physics
+  const ship = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    angle: -Math.PI / 2,
+    radius: 9,
+    tetherNode: null,
+    orbitDir: 1,
+    shieldTimer: 0,
+    trail: []
+  };
+
+  // Camera & Progression
+  let camY = 0;
+  let highestY = 0;
+  let distanceMeters = 0;
+  let bonusScore = 0;
+  let totalScore = 0;
+  let combo = 1;
+  let comboTimer = 0;
+  let currentSectorIdx = 0;
+
+  // World Entities
+  let nodes = [];
+  let shards = [];
+  let hazards = [];
+  let laserGates = [];
+  let particles = [];
+  let floatingTexts = [];
+  let stars = [];
+  let generatedUpToY = 0;
+
+  // Initialize Multi-Layer Parallax Starfield
+  function initStars() {
+    stars = [];
+    for (let i = 0; i < 140; i++) {
+      const layer = i % 3;
+      stars.push({
+        x: Math.random() * 2400 - 600,
+        y: Math.random() * 2400 - 600,
+        size: layer === 0 ? 0.9 : layer === 1 ? 1.5 : 2.2,
+        depth: layer === 0 ? 0.12 : layer === 1 ? 0.28 : 0.48,
+        alpha: layer === 0 ? 0.3 : layer === 1 ? 0.55 : 0.85
+      });
+    }
+  }
+  initStars();
+
+  // --- 4. PROCEDURAL SECTOR GENERATOR ---
+  function spawnSector(fromY, toY) {
+    const step = 205;
+    let stepIndex = 0;
+    for (let y = fromY; y > toY; y -= step, stepIndex++) {
+      const meters = Math.abs(y - height * 0.62) / 9;
+      const difficulty = Math.min(meters / 5500, 1);
+
+      // Evenly spaced alternating left-to-center gravity tether node columns
+      const nodeLaneX = stepIndex % 2 === 0 ? width * 0.22 : width * 0.42;
+      const nx = Math.max(64, nodeLaneX);
+      const ny = y;
+
+      // Determine Node Type based on depth
+      let nodeType = 'standard';
+      const roll = Math.random();
+      if (meters > 300 && roll < 0.22) {
+        nodeType = 'pulsar'; // Gold 1.4x super-slingshot
+      } else if (meters > 650 && roll < 0.44) {
+        nodeType = 'unstable'; // Magenta 1.8s collapsing node
+      }
+
+      const isMoving = meters > 1200 && stepIndex % 3 === 1;
+      const nodeRadius = nodeType === 'pulsar' ? 17 : nodeType === 'unstable' ? 15 : 16;
+      const grappleRange = Math.max(225, Math.min(275, width * 0.34));
+
+      // Sweet-Spot Charge Window (0.48 - 0.76)
+      const sweetStart = 0.48 + (stepIndex % 3) * 0.04;
+      const sweetEnd = sweetStart + 0.24;
+
+      nodes.push({
+        x: nx,
+        y: ny,
+        baseX: nx,
+        baseY: ny,
+        type: nodeType,
+        radius: nodeRadius,
+        range: grappleRange,
+        pulsePhase: stepIndex * 0.9,
+        moveAmpX: isMoving ? Math.min(26, width * 0.04) : 0,
+        moveSpeed: 1.0 + difficulty * 0.6,
+        decayTimer: 1.8,
+        lastTickBucket: 4,
+        shattered: false,
+        sweetStart,
+        sweetEnd
+      });
+
+      // Spawn Golden Data-Shards (Bytes) along the clean swing arc
+      const shardCount = 2;
+      for (let s = 0; s < shardCount; s++) {
+        const angle = -0.35 + s * 0.55;
+        const dist = nodeRadius + 54 + s * 24;
+        shards.push({
+          x: nx + Math.cos(angle) * dist,
+          y: ny + Math.sin(angle) * dist,
+          radius: 7,
+          collected: false,
+          bob: stepIndex + s
+        });
+      }
+
+      // Evenly spaced obstacles on the right side of the screen + anti-straight-path center blockers
+      const obsY = y - step * 0.5;
+      const rightLaneX = stepIndex % 2 === 0 ? width * 0.68 : width * 0.85;
+      const isLaserTurn = meters > 1100 && stepIndex % 3 === 2;
+
+      if (isLaserTurn) {
+        laserGates.push({
+          x: width * 0.74,
+          y: obsY,
+          length: Math.min(125, width * 0.25),
+          angle: (stepIndex % 2 === 0 ? 0.35 : -0.35),
+          rotSpeed: (stepIndex % 2 === 0 ? 1 : -1) * (0.85 + difficulty * 0.65),
+          grazed: false
+        });
+      } else {
+        hazards.push({
+          x: rightLaneX,
+          y: obsY,
+          baseX: rightLaneX,
+          radius: 15 + Math.min(7, difficulty * 7),
+          moveAmp: Math.min(24, width * 0.04),
+          moveSpeed: 1.25 + difficulty * 0.7,
+          phase: stepIndex * 0.85,
+          rot: 0,
+          grazed: false
+        });
+      }
+
+      // Every 2nd step, place an evenly spaced straight-path blocker at center-x (width * 0.52)
+      if (stepIndex % 2 === 1) {
+        const blockerX = width * 0.52;
+        hazards.push({
+          x: blockerX,
+          y: obsY,
+          baseX: blockerX,
+          radius: 16 + Math.min(6, difficulty * 6),
+          moveAmp: Math.min(18, width * 0.03),
+          moveSpeed: 1.1 + difficulty * 0.5,
+          phase: stepIndex * 1.1,
+          rot: 0,
+          grazed: false
+        });
+      }
+    }
+  }
+
+  function resetGame() {
+    nodes = [];
+    shards = [];
+    hazards = [];
+    laserGates = [];
+    particles = [];
+    floatingTexts = [];
+
+    ship.x = width * 0.5;
+    ship.y = height * 0.62;
+    ship.vx = 0;
+    ship.vy = 0;
+    ship.angle = -Math.PI / 2;
+    ship.tetherNode = null;
+    ship.orbitDir = 1;
+    ship.shieldTimer = 0;
+    ship.trail = [];
+
+    camY = 0;
+    camZoom = 1;
+    highestY = ship.y;
+    distanceMeters = 0;
+    bonusScore = 0;
+    totalScore = 0;
+    combo = 1;
+    comboTimer = 0;
+    currentSectorIdx = 0;
+    charge = 0;
+    shakeTime = 0;
+    hitStopTimer = 0;
+
+    // Starter tutorial node cleanly positioned in the first even column
+    const firstNodeX = Math.max(64, width * 0.22);
+    const firstNodeY = ship.y - 145;
+    nodes.push({
+      x: firstNodeX,
+      y: firstNodeY,
+      baseX: firstNodeX,
+      baseY: firstNodeY,
+      type: 'standard',
+      radius: 17,
+      range: Math.max(245, width * 0.36),
+      pulsePhase: 0,
+      moveAmpX: 0,
+      moveSpeed: 0,
+      decayTimer: 1.8,
+      lastTickBucket: 4,
+      shattered: false,
+      sweetStart: 0.45,
+      sweetEnd: 0.72
+    });
+
+    // Starter bytes guiding the first curve
+    for (let i = 0; i < 3; i++) {
+      const a = -0.3 + i * 0.45;
+      shards.push({
+        x: firstNodeX + Math.cos(a) * 82,
+        y: firstNodeY + Math.sin(a) * 82,
+        radius: 7,
+        collected: false,
+        bob: i
+      });
+    }
+
+    generatedUpToY = firstNodeY - 205;
+    spawnSector(generatedUpToY, generatedUpToY - 2665);
+    generatedUpToY -= 2665;
+
+    updateHUD();
+  }
+
+  // --- 5. VISUAL JUICE HELPERS ---
+  function triggerShake(duration, intensity) {
+    shakeTime = Math.max(shakeTime, duration);
+    shakeIntensity = Math.max(shakeIntensity, intensity);
+  }
+
+  function spawnParticles(x, y, color, count, speedScale = 1) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = (45 + Math.random() * 190) * speedScale;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 0.35 + Math.random() * 0.35,
+        maxLife: 0.7,
+        size: 1.5 + Math.random() * 3,
+        color
+      });
+    }
+  }
+
+  function addFloatingText(x, y, text, color) {
+    floatingTexts.push({
+      x,
+      y,
+      text,
+      color,
+      life: 0.95
+    });
+  }
+
+  // --- 6. STRICTLY ONE-BUTTON INPUT CONTROLLER ---
+  let lastTapStamp = 0;
+  let lastTetheredNode = null;
+
+  function findNearestNode() {
+    let best = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (n.shattered) continue;
+      const dx = n.x - ship.x;
+      const dy = n.y - ship.y;
+      const d = Math.hypot(dx, dy);
+      if (d <= n.range && d < bestDist) {
+        best = n;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  // Detect any obstacle directly ahead of the ship so untethered dodge thruster steers clear
+  function findObstacleAhead() {
+    let threat = null;
+    let minAheadDist = 290;
+    for (let i = 0; i < hazards.length; i++) {
+      const h = hazards[i];
+      const dy = ship.y - h.y;
+      const dx = h.x - ship.x;
+      if (dy > -20 && dy < minAheadDist && Math.abs(dx) < h.radius + 95) {
+        minAheadDist = dy;
+        threat = { x: h.x, y: h.y };
+      }
+    }
+    for (let i = 0; i < laserGates.length; i++) {
+      const lg = laserGates[i];
+      const dy = ship.y - lg.y;
+      const dx = lg.x - ship.x;
+      if (dy > -20 && dy < minAheadDist && Math.abs(dx) < lg.length * 0.5 + 80) {
+        minAheadDist = dy;
+        threat = { x: lg.x, y: lg.y };
+      }
+    }
+    return threat;
+  }
+
+  function onPressStart(e) {
+    if (e && e.cancelable) e.preventDefault();
+    if (isHolding) return;
+
+    audio.init();
+    const now = performance.now();
+    const isQuickRegrab = (now - lastTapStamp) < 280;
+    lastTapStamp = now;
+
+    isHolding = true;
+    oneButton.classList.add('active');
+
+    if (gameState === STATE.MENU || gameState === STATE.GAMEOVER) {
+      resetGame();
+      gameState = STATE.PLAYING;
+      centerOverlay.classList.add('hidden');
+      dockBottom.classList.add('hidden');
+      ship.vy = -510;
+      ship.vx = (nodes[0].x - ship.x) * 0.45;
+      audio.playLaunch(0.35, false);
+      spawnParticles(ship.x, ship.y + 12, '#00f5d4', 18, 0.9);
+      btnLabel.textContent = 'HOLD TO TETHER • RELEASE TO SLING';
+      return;
+    }
+
+    if (gameState === STATE.PLAYING) {
+      const target = findNearestNode();
+      if (target) {
+        ship.tetherNode = target;
+        charge = 0.08;
+        if (isQuickRegrab && lastTetheredNode === target) {
+          // Quick double-tap while tethered reverses orbit direction to evade obstacles
+          ship.orbitDir *= -1;
+          addFloatingText(ship.x, ship.y - 18, 'ORBIT REVERSED!', '#00f5d4');
+        } else {
+          const rx = ship.x - target.x;
+          const ry = ship.y - target.y;
+          const cross = rx * ship.vy - ry * ship.vx;
+          ship.orbitDir = cross >= 0 ? 1 : -1;
+        }
+        lastTetheredNode = target;
+        audio.startTetherHum(target.type);
+        btnLabel.textContent = 'RELEASE IN GOLD ARC FOR HYPER-SLING!';
+      } else {
+        // Smart Directional Evade Thruster: steers away from incoming obstacles or toward nearest node
+        const threat = findObstacleAhead();
+        let dodgeDirX = 0;
+        if (threat) {
+          dodgeDirX = ship.x <= threat.x ? -1 : 1;
+          addFloatingText(ship.x, ship.y - 16, 'EVADE THRUST!', '#ffbe0b');
+        } else {
+          let nextNode = null;
+          let bestDy = Infinity;
+          for (let i = 0; i < nodes.length; i++) {
+            const dy = ship.y - nodes[i].y;
+            if (dy > 0 && dy < bestDy) {
+              bestDy = dy;
+              nextNode = nodes[i];
+            }
+          }
+          if (nextNode) {
+            dodgeDirX = Math.sign(nextNode.x - ship.x);
+          } else {
+            dodgeDirX = ship.x > width * 0.5 ? -1 : 1;
+          }
+        }
+
+        ship.vx = ship.vx * 0.45 + dodgeDirX * 255;
+        ship.vy = Math.min(ship.vy - 185, -260);
+        ship.angle = Math.atan2(ship.vy, ship.vx);
+        audio.playPulse();
+        spawnParticles(ship.x - dodgeDirX * 10, ship.y + 10, '#00f5d4', 12, 0.75);
+        btnLabel.textContent = 'EVADE THRUSTER • HOLD NEAR NODE';
+      }
+    }
+  }
+
+  function onPressEnd(e) {
+    if (!isHolding) return;
+    isHolding = false;
+    oneButton.classList.remove('active');
+    chargeBar.style.width = '0%';
+
+    if (gameState === STATE.PLAYING && ship.tetherNode) {
+      const n = ship.tetherNode;
+      const inSweetSpot = charge >= n.sweetStart && charge <= n.sweetEnd;
+      const isPulsar = n.type === 'pulsar';
+
+      const rx = ship.x - n.x;
+      const ry = ship.y - n.y;
+      const dist = Math.hypot(rx, ry) || 1;
+      const tx = (-ry / dist) * ship.orbitDir;
+      const ty = (rx / dist) * ship.orbitDir;
+
+      const baseSpeed = 475 + charge * 405;
+      const mult = (inSweetSpot ? 1.28 : 1.0) * (isPulsar ? 1.24 : 1.0);
+      const launchSpeed = baseSpeed * mult;
+
+      ship.vx = tx * launchSpeed;
+      ship.vy = ty * launchSpeed - 85;
+      ship.angle = Math.atan2(ship.vy, ship.vx);
+
+      if (inSweetSpot) {
+        ship.shieldTimer = 2.6;
+        combo = Math.min(combo + 2, 16);
+        comboTimer = 4.2;
+        bonusScore += 150 * combo;
+        hitStopTimer = 0.032;
+        triggerShake(0.22, 7);
+        spawnParticles(ship.x, ship.y, '#ffbe0b', 26, 1.35);
+        addFloatingText(ship.x, ship.y - 20, `HYPER-SLING! +${150 * combo}`, '#ffbe0b');
+      } else {
+        spawnParticles(ship.x, ship.y, isPulsar ? '#ffbe0b' : '#00f5d4', 14, 0.9);
+      }
+
+      audio.playLaunch(charge, inSweetSpot || isPulsar);
+      ship.tetherNode = null;
+      charge = 0;
+      btnLabel.textContent = 'HOLD TO TETHER • RELEASE TO SLING';
+    } else if (gameState === STATE.PLAYING) {
+      audio.stopTetherHum();
+      btnLabel.textContent = 'HOLD TO TETHER • RELEASE TO SLING';
+    }
+  }
+
+  // Unified One-Button Listeners (Button, Canvas, Spacebar)
+  oneButton.addEventListener('pointerdown', onPressStart);
+  canvas.addEventListener('pointerdown', onPressStart);
+  window.addEventListener('pointerup', onPressEnd);
+  window.addEventListener('pointercancel', onPressEnd);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      if (!e.repeat) onPressStart(e);
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') {
+      onPressEnd(e);
+    }
+  });
+
+  // --- 7. GAMEOVER & TELEMETRY HUD ---
+  function triggerGameOver(reason) {
+    if (gameState === STATE.GAMEOVER) return;
+    gameState = STATE.GAMEOVER;
+    isHolding = false;
+    ship.tetherNode = null;
+    oneButton.classList.remove('active');
+    chargeBar.style.width = '0%';
+
+    audio.playCrash();
+    triggerShake(0.45, 14);
+    spawnParticles(ship.x, ship.y, '#ff3b5c', 38, 1.5);
+
+    if (totalScore > bestScore) {
+      bestScore = totalScore;
+      try { localStorage.setItem('orbital_sling_score', String(bestScore)); } catch (e) {}
+    }
+    if (combo > bestCombo) {
+      bestCombo = combo;
+      try { localStorage.setItem('orbital_sling_combo', String(bestCombo)); } catch (e) {}
+    }
+    if (currentSectorIdx > bestSectorIdx) {
+      bestSectorIdx = currentSectorIdx;
+      try { localStorage.setItem('orbital_sling_sector', String(bestSectorIdx)); } catch (e) {}
+    }
+
+    updateHUD();
+    overlayTitle.textContent = 'SIGNAL LOST';
+    overlaySubtitle.textContent = reason;
+    overlayGuide.innerHTML = `SCORE: <span class="cyan">${totalScore.toLocaleString()}</span> • DIST: <span class="amber">${distanceMeters}m</span> • BEST: <span class="cyan">${bestScore.toLocaleString()}</span>`;
+    centerOverlay.classList.remove('hidden');
+    dockBottom.classList.remove('hidden');
+    btnLabel.textContent = 'HOLD TO RELAUNCH';
+  }
+
+  function updateHUD() {
+    totalScore = Math.floor(distanceMeters * 10 + bonusScore);
+    scoreDisplay.textContent = totalScore.toLocaleString();
+    distDisplay.textContent = `${distanceMeters}m`;
+    comboDisplay.textContent = `x${combo}`;
+    bestDisplay.textContent = Math.max(bestScore, totalScore).toLocaleString();
+
+    const newSectorIdx = Math.min(Math.floor(distanceMeters / 1500), SECTORS.length - 1);
+    if (newSectorIdx !== currentSectorIdx) {
+      currentSectorIdx = newSectorIdx;
+      sectorDisplay.textContent = SECTORS[currentSectorIdx].name;
+      addFloatingText(ship.x, ship.y - 35, SECTORS[currentSectorIdx].name, SECTORS[currentSectorIdx].accent);
+    }
+  }
+
+  // --- 8. PHYSICS & ENTITY SIMULATION ---
+  function update(dt) {
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+    // Update particles & floating texts even during hit-stop or game over
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.95;
+      p.vy *= 0.95;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 36 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    if (gameState !== STATE.PLAYING) {
+      // Gentle idle hover in menu
+      if (gameState === STATE.MENU) {
+        ship.x = width * 0.5 + Math.sin(performance.now() * 0.002) * 18;
+        ship.y = height * 0.62 + Math.cos(performance.now() * 0.003) * 8;
+      }
+      return;
+    }
+
+    if (hitStopTimer > 0) {
+      hitStopTimer -= dt;
+      return;
+    }
+
+    const nowSec = performance.now() * 0.001;
+
+    // Update Nodes (oscillation & unstable decay)
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (n.shattered) continue;
+      n.pulsePhase += dt * 3.2;
+      if (n.moveAmpX > 0) {
+        n.x = n.baseX + Math.sin(nowSec * n.moveSpeed + n.pulsePhase) * n.moveAmpX;
+      }
+    }
+
+    // Update Hazards (even right-side oscillation)
+    for (let i = 0; i < hazards.length; i++) {
+      const h = hazards[i];
+      h.rot += dt * 1.4;
+      h.x = h.baseX + Math.sin(nowSec * h.moveSpeed + h.phase) * h.moveAmp;
+    }
+
+    // Update Laser Gates
+    for (let i = 0; i < laserGates.length; i++) {
+      const lg = laserGates[i];
+      lg.angle += lg.rotSpeed * dt;
+    }
+
+    // Combo decay timer
+    if (combo > 1) {
+      comboTimer -= dt;
+      if (comboTimer <= 0) {
+        combo = 1;
+      }
+    }
+
+    if (ship.shieldTimer > 0) {
+      ship.shieldTimer = Math.max(0, ship.shieldTimer - dt);
+    }
+
+    // Ship Movement: Tethered Circular Orbit vs Free Ballistic Flight
+    if (ship.tetherNode) {
+      const n = ship.tetherNode;
+      charge = Math.min(1, charge + dt * 0.85);
+      chargeBar.style.width = `${charge * 100}%`;
+
+      const inSweet = charge >= n.sweetStart && charge <= n.sweetEnd;
+      audio.updateTetherPitch(charge, inSweet);
+
+      // Unstable node countdown
+      if (n.type === 'unstable') {
+        n.decayTimer -= dt;
+        const bucket = Math.ceil(n.decayTimer * 3);
+        if (bucket !== n.lastTickBucket && n.decayTimer > 0) {
+          n.lastTickBucket = bucket;
+          audio.playDecayTick(1 - n.decayTimer / 1.8);
+        }
+        if (n.decayTimer <= 0) {
+          n.shattered = true;
+          ship.tetherNode = null;
+          charge = 0;
+          chargeBar.style.width = '0%';
+          audio.stopTetherHum();
+          audio.playNodeShatter();
+          triggerShake(0.25, 8);
+          spawnParticles(n.x, n.y, '#f72585', 24, 1.2);
+          addFloatingText(n.x, n.y, 'NODE COLLAPSED!', '#f72585');
+        }
+      }
+
+      if (ship.tetherNode) {
+        const dx = ship.x - n.x;
+        const dy = ship.y - n.y;
+        const curRadius = Math.max(46, Math.min(Math.hypot(dx, dy), n.range * 0.85));
+        const curAngle = Math.atan2(dy, dx);
+        const angularSpeed = (3.4 + charge * 2.6) * ship.orbitDir;
+        const nextAngle = curAngle + angularSpeed * dt;
+
+        ship.x = n.x + Math.cos(nextAngle) * curRadius;
+        ship.y = n.y + Math.sin(nextAngle) * curRadius;
+        ship.vx = -Math.sin(nextAngle) * curRadius * angularSpeed;
+        ship.vy = Math.cos(nextAngle) * curRadius * angularSpeed;
+        ship.angle = Math.atan2(ship.vy, ship.vx);
+      }
+    } else {
+      // Deep space micro-gravity & gentle drag
+      ship.vy += 165 * dt;
+      ship.vx *= Math.pow(0.88, dt);
+      ship.x += ship.vx * dt;
+      ship.y += ship.vy * dt;
+      if (Math.hypot(ship.vx, ship.vy) > 15) {
+        ship.angle = Math.atan2(ship.vy, ship.vx);
+      }
+    }
+
+    // Soft magnetic side-wall bounce so players stay in the arena
+    const wallPad = 18;
+    if (ship.x < wallPad) {
+      ship.x = wallPad;
+      ship.vx = Math.abs(ship.vx) * 0.75;
+      spawnParticles(ship.x, ship.y, '#00f5d4', 6, 0.5);
+    } else if (ship.x > width - wallPad) {
+      ship.x = width - wallPad;
+      ship.vx = -Math.abs(ship.vx) * 0.75;
+      spawnParticles(ship.x, ship.y, '#00f5d4', 6, 0.5);
+    }
+
+    // Ribbon trail
+    ship.trail.push({ x: ship.x, y: ship.y });
+    if (ship.trail.length > 22) ship.trail.shift();
+
+    // Camera ascent tracking
+    if (ship.y < highestY) {
+      highestY = ship.y;
+      distanceMeters = Math.floor(Math.abs(highestY - height * 0.62) / 9);
+    }
+    const targetCamY = Math.min(camY, ship.y - height * 0.56);
+    camY += (targetCamY - camY) * Math.min(1, dt * 8);
+
+    const speed = Math.hypot(ship.vx, ship.vy);
+    const targetZoom = ship.tetherNode ? 1.03 : Math.max(0.88, 1 - (speed - 450) * 0.00018);
+    camZoom += (targetZoom - camZoom) * Math.min(1, dt * 4);
+
+    // Generate new sectors ahead
+    if (camY - height < generatedUpToY + 900) {
+      spawnSector(generatedUpToY, generatedUpToY - 2200);
+      generatedUpToY -= 2200;
+    }
+
+    // Shard (Byte) Collection
+    for (let i = 0; i < shards.length; i++) {
+      const s = shards[i];
+      if (s.collected) continue;
+      s.bob += dt * 4;
+      const d = Math.hypot(ship.x - s.x, ship.y - s.y);
+      if (d < ship.radius + s.radius + 12) {
+        s.collected = true;
+        combo = Math.min(combo + 1, 16);
+        comboTimer = 4.0;
+        const pts = 50 * combo;
+        bonusScore += pts;
+        audio.playShard(combo);
+        spawnParticles(s.x, s.y, '#ffbe0b', 10, 0.8);
+        addFloatingText(s.x, s.y, `+${pts}`, '#ffbe0b');
+      }
+    }
+
+    // Hazard Collisions & Near-Miss Grazes
+    for (let i = 0; i < hazards.length; i++) {
+      const h = hazards[i];
+      const d = Math.hypot(ship.x - h.x, ship.y - h.y);
+      const hitDist = ship.radius + h.radius - 3;
+      if (d < hitDist) {
+        if (ship.shieldTimer > 0) {
+          ship.shieldTimer = 0;
+          h.y += 2000;
+          triggerShake(0.2, 8);
+          spawnParticles(h.x, h.y - 2000, '#ffbe0b', 20, 1.1);
+          addFloatingText(ship.x, ship.y, 'SHIELD DEFLECT!', '#ffbe0b');
+        } else {
+          triggerGameOver('PULSAR MINE DETONATION');
+          return;
+        }
+      } else if (!h.grazed && d < hitDist + 26) {
+        h.grazed = true;
+        bonusScore += 250;
+        audio.playNearMiss();
+        addFloatingText(ship.x, ship.y - 16, '+250 CLOSE CALL!', '#00f5d4');
+      }
+    }
+
+    // Laser Gate Line-Segment Collisions
+    for (let i = 0; i < laserGates.length; i++) {
+      const lg = laserGates[i];
+      const halfLen = lg.length * 0.5;
+      const cos = Math.cos(lg.angle);
+      const sin = Math.sin(lg.angle);
+      const x1 = lg.x - cos * halfLen;
+      const y1 = lg.y - sin * halfLen;
+      const x2 = lg.x + cos * halfLen;
+      const y2 = lg.y + sin * halfLen;
+
+      const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2 || 1;
+      let t = ((ship.x - x1) * (x2 - x1) + (ship.y - y1) * (y2 - y1)) / l2;
+      t = Math.max(0, Math.min(1, t));
+      const projX = x1 + t * (x2 - x1);
+      const projY = y1 + t * (y2 - y1);
+      const dist = Math.hypot(ship.x - projX, ship.y - projY);
+
+      if (dist < ship.radius + 4) {
+        if (ship.shieldTimer > 0) {
+          ship.shieldTimer = 0;
+          lg.y += 2000;
+          triggerShake(0.2, 8);
+          addFloatingText(ship.x, ship.y, 'SHIELD DEFLECT!', '#ffbe0b');
+        } else {
+          triggerGameOver('PLASMA GATE SEVERED HULL');
+          return;
+        }
+      } else if (!lg.grazed && dist < ship.radius + 26) {
+        lg.grazed = true;
+        bonusScore += 250;
+        audio.playNearMiss();
+        addFloatingText(ship.x, ship.y - 16, '+250 CLOSE CALL!', '#00f5d4');
+      }
+    }
+
+    // Bottom of screen abyss check (exempt while actively tethered & swinging)
+    if (!ship.tetherNode && ship.y > camY + height + 50) {
+      triggerGameOver('DRIFTED INTO DEEP SPACE ABYSS');
+      return;
+    }
+
+    // Prune off-screen entities well below camera (keep active tether node intact)
+    const cullY = camY + height + 350;
+    nodes = nodes.filter(n => n.y < cullY || n === ship.tetherNode);
+    shards = shards.filter(s => !s.collected && s.y < cullY);
+    hazards = hazards.filter(h => h.y < cullY);
+    laserGates = laserGates.filter(lg => lg.y < cullY);
+
+    updateHUD();
+  }
+
+  // --- 9. VECTOR SPACE RENDERER ---
+  function draw() {
+    const sector = SECTORS[currentSectorIdx];
+    ctx.fillStyle = sector.bg;
+    ctx.fillRect(0, 0, width, height);
+
+    // Ambient Sector Nebula Glow
+    const nebGrad = ctx.createRadialGradient(width * 0.5, height * 0.4, 20, width * 0.5, height * 0.4, Math.max(width, height) * 0.7);
+    nebGrad.addColorStop(0, sector.nebula);
+    nebGrad.addColorStop(1, 'rgba(7, 9, 14, 0)');
+    ctx.fillStyle = nebGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Multi-layer Parallax Stars
+    for (let i = 0; i < stars.length; i++) {
+      const st = stars[i];
+      const sx = ((st.x % width) + width) % width;
+      const sy = (((st.y - camY * st.depth) % height) + height) % height;
+      ctx.fillStyle = `rgba(226, 232, 240, ${st.alpha})`;
+      ctx.fillRect(sx, sy, st.size, st.size);
+    }
+
+    ctx.save();
+    // Screen Shake & Dynamic Camera Zoom
+    let sx = 0, sy = 0;
+    if (shakeTime > 0) {
+      sx = (Math.random() - 0.5) * shakeIntensity * 2;
+      sy = (Math.random() - 0.5) * shakeIntensity * 2;
+    }
+    ctx.translate(width * 0.5 + sx, height * 0.5 + sy);
+    ctx.scale(camZoom, camZoom);
+    ctx.translate(-width * 0.5, -height * 0.5 - camY);
+
+    const nearestNode = (!ship.tetherNode && gameState === STATE.PLAYING) ? findNearestNode() : null;
+
+    // Draw Gravity Anchor Nodes
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (n.shattered) continue;
+
+      const color = n.type === 'pulsar' ? '#ffbe0b' : n.type === 'unstable' ? '#f72585' : '#00f5d4';
+      const isTarget = nearestNode === n || ship.tetherNode === n;
+
+      // Grapple Range Field
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.range, 0, Math.PI * 2);
+      ctx.strokeStyle = isTarget ? color : 'rgba(255, 255, 255, 0.06)';
+      ctx.lineWidth = isTarget ? 1.5 : 1;
+      ctx.setLineDash([5, 7]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Sweet-Spot Hyper-Sling Charge Ring when tethered
+      if (ship.tetherNode === n) {
+        const ringR = n.radius + 14;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, ringR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * charge);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Gold Sweet-Spot Arc
+        ctx.beginPath();
+        ctx.arc(
+          n.x,
+          n.y,
+          ringR,
+          -Math.PI / 2 + Math.PI * 2 * n.sweetStart,
+          -Math.PI / 2 + Math.PI * 2 * n.sweetEnd
+        );
+        ctx.strokeStyle = '#ffbe0b';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      }
+
+      // Node Core
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.radius + Math.sin(n.pulsePhase) * 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(7, 9, 14, 0.9)';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.radius * 0.42, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    // Draw Data-Shards (Bytes)
+    for (let i = 0; i < shards.length; i++) {
+      const s = shards[i];
+      if (s.collected) continue;
+      const by = s.y + Math.sin(s.bob) * 3;
+      ctx.save();
+      ctx.translate(s.x, by);
+      ctx.rotate(s.bob * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(0, -s.radius);
+      ctx.lineTo(s.radius, 0);
+      ctx.lineTo(0, s.radius);
+      ctx.lineTo(-s.radius, 0);
+      ctx.closePath();
+      ctx.fillStyle = '#ffbe0b';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Draw Spiked Pulsar Mines (Hazards)
+    for (let i = 0; i < hazards.length; i++) {
+      const h = hazards[i];
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.rot);
+      ctx.beginPath();
+      const spikes = 8;
+      for (let k = 0; k < spikes * 2; k++) {
+        const r = k % 2 === 0 ? h.radius + 4 : h.radius * 0.68;
+        const a = (k / (spikes * 2)) * Math.PI * 2;
+        if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255, 59, 92, 0.18)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ff3b5c';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw Rotating Plasma Laser Gates
+    for (let i = 0; i < laserGates.length; i++) {
+      const lg = laserGates[i];
+      const half = lg.length * 0.5;
+      const cos = Math.cos(lg.angle);
+      const sin = Math.sin(lg.angle);
+      const x1 = lg.x - cos * half;
+      const y1 = lg.y - sin * half;
+      const x2 = lg.x + cos * half;
+      const y2 = lg.y + sin * half;
+
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.strokeStyle = '#ff3b5c';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(x1, y1, 4, 0, Math.PI * 2);
+      ctx.arc(x2, y2, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw Active Grapple Tether & Dotted Tangential Aiming Trajectory
+    if (ship.tetherNode && gameState === STATE.PLAYING) {
+      const n = ship.tetherNode;
+      const inSweet = charge >= n.sweetStart && charge <= n.sweetEnd;
+      const beamColor = inSweet ? '#ffbe0b' : '#00f5d4';
+
+      ctx.beginPath();
+      ctx.moveTo(ship.x, ship.y);
+      ctx.lineTo(n.x, n.y);
+      ctx.strokeStyle = beamColor;
+      ctx.lineWidth = inSweet ? 3 : 2;
+      ctx.stroke();
+
+      // Predictive Tangential Launch Line
+      const rx = ship.x - n.x;
+      const ry = ship.y - n.y;
+      const dist = Math.hypot(rx, ry) || 1;
+      const tx = (-ry / dist) * ship.orbitDir;
+      const ty = (rx / dist) * ship.orbitDir;
+      const aimLen = 70 + charge * 95;
+
+      ctx.beginPath();
+      ctx.moveTo(ship.x, ship.y);
+      ctx.lineTo(ship.x + tx * aimLen, ship.y + ty * aimLen);
+      ctx.strokeStyle = inSweet ? 'rgba(255, 190, 11, 0.85)' : 'rgba(0, 245, 212, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (nearestNode && gameState === STATE.PLAYING) {
+      // Subtle lock-on indicator line to nearest node
+      ctx.beginPath();
+      ctx.moveTo(ship.x, ship.y);
+      ctx.lineTo(nearestNode.x, nearestNode.y);
+      ctx.strokeStyle = 'rgba(0, 245, 212, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Draw Ship Exhaust Trail
+    if (ship.trail.length > 1) {
+      for (let i = 1; i < ship.trail.length; i++) {
+        const alpha = (i / ship.trail.length) * 0.45;
+        ctx.beginPath();
+        ctx.moveTo(ship.trail[i - 1].x, ship.trail[i - 1].y);
+        ctx.lineTo(ship.trail[i].x, ship.trail[i].y);
+        ctx.strokeStyle = ship.shieldTimer > 0 ? `rgba(255, 190, 11, ${alpha})` : `rgba(0, 245, 212, ${alpha})`;
+        ctx.lineWidth = (i / ship.trail.length) * 5;
+        ctx.stroke();
+      }
+    }
+
+    // Draw Player Vector Craft
+    if (gameState !== STATE.GAMEOVER) {
+      ctx.save();
+      ctx.translate(ship.x, ship.y);
+      ctx.rotate(ship.angle);
+
+      // Hyper-Sling Shield Bubble
+      if (ship.shieldTimer > 0) {
+        ctx.beginPath();
+        ctx.arc(0, 0, ship.radius + 7, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ffbe0b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Sleek Delta Vector Hull
+      ctx.beginPath();
+      ctx.moveTo(13, 0);
+      ctx.lineTo(-9, -7);
+      ctx.lineTo(-5, 0);
+      ctx.lineTo(-9, 7);
+      ctx.closePath();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#00f5d4';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw Particles
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Draw Floating Score Popups
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'center';
+    for (let i = 0; i < floatingTexts.length; i++) {
+      const ft = floatingTexts[i];
+      ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  // --- 10. MAIN LOOP & BOOTSTRAP ---
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    if (width === 0 || height === 0) resize();
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function boot() {
+    resize();
+    updateLiveFileSize();
+    resetGame();
+    requestAnimationFrame(loop);
+  }
+
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    boot();
+  } else {
+    window.addEventListener('DOMContentLoaded', boot);
+  }
+})();
+</script>
+</body>
+</html>
